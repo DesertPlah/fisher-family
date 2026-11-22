@@ -660,7 +660,7 @@ function titleScreen(){
    ROLE_IDS.map(r=>'<div class="role'+(r===role?' on':'')+'" data-r="'+r+'">'+ROLES[r].icon+' <b>'+ROLES[r].name+'</b> <span class="tag">'+ROLES[r].motive+'</span><br>'+ROLES[r].text+'</div>').join('')+'</div>'+
    '<p style="margin-top:8px">Name: <input id="nm" maxlength="18" value="'+esc(isDefault(saved)?ROLES[role].name+' Fisher':saved)+'"></p>'+
    '<div class="locked">🔒 Coming later: a haunted-islands story with Great-great-uncle Ebenezer Fisher (from the 2018 Dev Blog).</div>'+
-   '<div class="row"><button id="go">Set sail</button><button class="alt" id="hh">How to play</button></div>');
+   '<div class="row"><button id="go">Set sail</button><button class="alt" id="hh">How to play</button><span style="font-size:12px;margin-left:auto"><a href="branch/" style="color:#2d5b84">try the new v0.3 branch →</a></span></div>');
   $('mm').appendChild(miniMap());
   $('mbox').querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>{ $('mbox').querySelectorAll('.role').forEach(x=>x.classList.remove('on')); el.classList.add('on'); role=el.dataset.r; const nm=$('nm'); if(isDefault(nm.value.trim())) nm.value=ROLES[role].name+' Fisher'; });
   $('go').onclick=()=>{ const n=($('nm').value||'').trim().slice(0,18)||(ROLES[role].name+' Fisher'); localStorage.setItem('ffa.name',n); localStorage.setItem('ffa.role',role); closeModal(); start({names:[n], role}); };
