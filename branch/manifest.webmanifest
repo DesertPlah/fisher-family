@@ -1,7 +1,7 @@
 {
   "name": "Fisher Family Adventures (branch)",
   "short_name": "Fisher Branch",
-  "description": "Fisher Family Adventures v0.3 branch: sea hexes, rival personalities, upgrade levels.",
+  "description": "Fisher Family Adventures v0.3.1 branch: sea hexes, rival personalities, upgrade levels.",
   "start_url": "./",
   "scope": "./",
   "id": "./branch",

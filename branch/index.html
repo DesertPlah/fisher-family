@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0b3550">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Fisher Family Adventures v0.3 (branch)</title>
+<title>Fisher Family Adventures v0.3.1 (branch)</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../icons/ff-192.png">
 <link rel="apple-touch-icon" href="../icons/ff-192.png">
@@ -93,7 +93,7 @@ input{font:inherit;padding:5px 7px;border-radius:5px;border:1px solid #888;width
 <div id="modal" class="modal"><div class="box" id="mbox"></div></div>
 <script>
 'use strict';
-const VERSION = '0.3';
+const VERSION = '0.3.1';
 const Q = new URLSearchParams(location.search);
 // ---------- RNG ----------
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -127,15 +127,15 @@ const STORY = {
   currents:[[5,2,1],[6,2,2],[7,2,1],[8,2,2],[9,2,1], [9,6,5],[8,6,4],[7,6,5],[6,6,4],[5,6,5], [3,5,0],[3,4,0],[3,3,0], [11,3,3],[11,4,3],[11,5,3]]
 };
 const BASE_HP = 15, BASE_CAP = 5, BASE_SAIL = 2, ROUND_CAP = 40;
-const baseHp = () => (S && S.twoShots) ? 25 : BASE_HP;
-const maxShots = () => (S && S.twoShots) ? 2 : 1;
+const baseHp = () => (S && S.twoShots) ? (TUNE.twoShotHp||25) : BASE_HP;
+const maxShots = () => { if(!(S && S.twoShots)) return 1; if(TUNE.twoShotA1 && S.round===1 && S.cur===0) return 1; return 2; };
 const COLORS = ['#3b82f6','#ef4444','#22c55e','#a855f7'];
 const LETTERS = ['A','B','C','D'];
 
 // ---------- Fisher roles (placeholders: role names only, no lore) ----------
 const ROLES = {
   gunner:{name:'Gunner', motive:'power', icon:'💥', text:'+1 damage on every cannon die. Sinking a ship plunders all its chests that fit, not half.'},
-  trader:{name:'Trader', motive:'treasure', icon:'💰', text:'+1 bonus gold every time you unload at home. Loading Mixup can\'t take your chests and Thieving Monkeys can\'t take your cards. Hold is 4 chests, not 5.'},
+  trader:{name:'Trader', motive:'treasure', icon:'💰', text:'+1 bonus gold every time you unload at home. Loading Mixup can\'t take your chests and Thieving Monkeys can\'t take your cards. Hold is 5, same as the others.'},
   navigator:{name:'Navigator', motive:'adventure', icon:'🧭', text:'Sails 3 hexes instead of 2. Typhoons don\'t move you.'},
   shipwright:{name:'Shipwright', motive:'family', icon:'🔨', text:'+4 max HP. Repairs 2 HP at the start of each turn next to any island, home included.'},
 };
@@ -154,7 +154,7 @@ const upgLevels = P => UPG_IDS.reduce((a,u)=>a+P.upg[u],0);
 const PERSONAS = {
   bold:{name:'Bold', text:'shoots first, sails into danger', danger:0.4, fireAny:true, keen:2, homeAdd:0, shop:0, events:0.15},
   cautious:{name:'Cautious', text:'keeps out of range and hides in fog', danger:1.5, fireAny:false, keen:-1, homeAdd:0, shop:0, events:0.1},
-  greedy:{name:'Greedy', text:'fills the hold before heading home', danger:1.4, fireAny:false, keen:-1, homeAdd:1, shop:0, events:0.1},
+  greedy:{name:'Greedy', text:'likes a heavy hold and heads home with 3 chests', danger:1.4, fireAny:false, keen:-1, homeAdd:1, shop:0, events:0.1},
   sneaky:{name:'Sneaky', text:'loves event cards and fog', danger:1.2, fireAny:false, keen:0, homeAdd:0, shop:0, events:0.6},
 };
 const PERSONA_IDS = ['bold','cautious','greedy','sneaky'];
@@ -201,21 +201,21 @@ function newGame(opts){
   while(ch.length) tis[Math.floor(rnd()*tis.length)].chests.push(ch.pop());
   for(let p=0;p<NP;p++){
     const ai = opts.allAI ? true : p!==0; const role=roles[p];
-    const P = {id:p, role, persona:personas[p], name:names[p]||(ROLES[role].name+' Fisher'), color:COLORS[p], ai, hand:[], home:p, gold:(SEAT_GOLD[TUNE.seatMode]||[0,0,0,0])[p], earned:0, spent:0, chestsHome:0, played:0,
+    const P = {id:p, role, persona:personas[p], name:names[p]||(ROLES[role].name+' Fisher'), color:COLORS[p], ai, hand:[], home:p, gold:(SEAT_GOLD[TUNE.seatMode]||[0,0,0,0])[p] + (role==='trader'?TUNE.traderStart:0), earned:0, spent:0, chestsHome:0, played:0,
       upg:{guns:0,hold:0,hull:0,sail:0},
       ship:{c:0,r:0,f:0,hp:0,maxHp:0,cannons:2,cap:0,cargo:[],sunk:false,sunkTick:0,chained:false,graped:false,chainNow:false,grapeNow:false,hitTicks:[],shotsTaken:0}};
     S.players.push(P); recalc(P); P.ship.hp=P.ship.maxHp;
     placeAtHome(P);
     for(let k=0;k<3;k++) draw(P);
   }
-  if(TUNE.seatMode!=='none') log(TUNE.seatMode==='firstOne'?'Seat balance: the first Fisher gets only 1 action on round 1.':'Seat balance: later seats start with a little banked gold.');
+  if(TUNE.seatMode!=='none' || TUNE.seatExtra) log((TUNE.seatMode!=='none'&&TUNE.seatMode!=='firstOne'?'Seat balance: later seats start with a little banked gold. ':'')+(TUNE.seatMode==='firstOne'?'Seat balance: the first Fisher gets only 1 action on round 1. ':'')+(TUNE.seatExtra&&TUNE.seatExtra[3]?'The last Fisher gets '+TUNE.seatExtra[3]+' extra action'+(TUNE.seatExtra[3]>1?'s':'')+' on the first round.':''));
   log('Story card: '+STORY.name+' — '+STORY.teams+'. '+STORY.chests.length+' face-down chests are on the 8 treasure islands; '+S.supply.length+' more will wash up.');
   startTurn();
   return S;
 }
-function recalc(P){ const s=P.ship; s.maxHp=baseHp()+(P.role==='shipwright'?TUNE.swHp:0)+3*P.upg.hull; s.cap=(P.role==='trader'?TUNE.traderCap:BASE_CAP)+2*P.upg.hold; if(s.hp>s.maxHp) s.hp=s.maxHp; }
+function recalc(P){ const s=P.ship; s.maxHp=baseHp()+(P.role==='shipwright'?TUNE.swHp:0)+3*P.upg.hull; s.cap=(P.role==='trader'?TUNE.traderCap:(P.role==='navigator'&&TUNE.navCap?TUNE.navCap:BASE_CAP))+2*P.upg.hold; if(s.hp>s.maxHp) s.hp=s.maxHp; }
 const dmgBonus = P => (P.role==='gunner'?1:0) + P.upg.guns;
-const baseSail = P => BASE_SAIL + (P.role==='navigator'?1:0) + P.upg.sail;
+const baseSail = P => BASE_SAIL + (P.role==='navigator' && !(TUNE.navLaden && P.ship.cargo.length>=TUNE.navLaden)?1:0) + P.upg.sail;
 function addIsland(hexes, home){const id=S.islands.length;S.islands.push({id,hexes,home,chests:[],fresh:0});hexes.forEach(([c,r])=>S.isleAt[K(c,r)]=id);}
 function draw(P){ if(!S.deck.length){ if(!S.discard.length) return; S.deck=shuffle(S.discard); S.discard=[]; } P.hand.push(S.deck.pop()); }
 function shipAt(c,r,exceptPid){ for(const P of S.players){ if(P.id===exceptPid) continue; const s=P.ship; if(!s.sunk && s.c===c && s.r===r) return P; } return null; }
@@ -249,7 +249,7 @@ function washUp(){
   log('🌊 '+n+' chest'+(n>1?'s wash':' washes')+' up on the islands. Supply left: '+S.supply.length+'.');
 }
 function startTurn(){
-  const P=curP(), s=P.ship; S.tick++; S.actions=(TUNE.seatMode==='firstOne'&&S.round===1&&S.cur===0)?1:2; S.loaded=false; S.fired=0; S.bought=false; S.armed={navigator:false,gunner:false,shot:null}; S.skip=false; S.phase='turn';
+  const P=curP(), s=P.ship; S.tick++; S.actions=((TUNE.seatMode==='firstOne'&&S.round===1&&S.cur===0)?1:2) + ((S.round===1 && TUNE.seatExtra)?(TUNE.seatExtra[S.cur]||0):0) + ((S.round===1 && S.twoShots && TUNE.twoShotExtra)?(TUNE.twoShotExtra[S.cur]||0):0); S.loaded=false; S.fired=0; S.bought=false; S.armed={navigator:false,gunner:false,shot:null}; S.skip=false; S.phase='turn';
   if(s.sunk){
     if(S.tick - s.sunkTick >= NP){ s.sunk=false; recalc(P); s.hp=s.maxHp; s.cargo=[]; s.hitTicks=[]; s.shotsTaken=0; placeAtHome(P); S.stats.respawns++;
       log(P.name+'\'s ship is back at home with full HP (no actions this turn).', P.id); }
@@ -338,7 +338,7 @@ function doMove(pid,c,r){
   log(P.name+' sails '+m.path.length+' hex'+(m.path.length>1?'es':'')+', now facing '+DIRN[m.f]+'.', pid);
   if(m.reefs && !reefFree(P)){ s.hp=Math.max(0,s.hp-m.reefs); S.stats.reefHits+=m.reefs; log(P.name+' scrapes a reef: -'+m.reefs+' HP ('+s.hp+').', pid); fx(s.c,s.r,'-'+m.reefs+' reef','#ff9b6b'); if(s.hp<=0){ sink(P,null); checkOver(); return true; } }
   const cd=S.curAt[K(s.c,s.r)];
-  if(cd!=null){ const n=nb(s.c,s.r,cd); if(free(n.c,n.r,pid)){ s.anim={path:s.anim.path.concat([[n.c,n.r]]),t0:s.anim.t0}; s.c=n.c; s.r=n.r; S.stats.drifts++; log('The current carries '+P.name+' 1 hex '+DIRN[cd]+'.', pid);
+  if(cd!=null && !ignoresCurrent(P)){ const n=nb(s.c,s.r,cd); if(free(n.c,n.r,pid)){ s.anim={path:s.anim.path.concat([[n.c,n.r]]),t0:s.anim.t0}; s.c=n.c; s.r=n.r; S.stats.drifts++; log('The current carries '+P.name+' 1 hex '+DIRN[cd]+'.', pid);
       if(S.reefAt[K(s.c,s.r)] && !reefFree(P)){ s.hp=Math.max(0,s.hp-1); S.stats.reefHits++; log(P.name+' drifts onto a reef: -1 HP ('+s.hp+').', pid); if(s.hp<=0){ sink(P,null); } } } }
   checkOver(); return true;
 }
@@ -355,7 +355,7 @@ function doLoad(pid, free_){
 }
 function doUnload(pid, free_){
   if(!canUnloadAction(pid, free_)) return false; const P=S.players[pid], s=P.ship; const vals=s.cargo.splice(0);
-  const bonus=(P.role==='trader'&&!TUNE.noBonus)?(TUNE.traderMode==='chest'?vals.length:TUNE.traderMode==='trip'?1:TUNE.traderMode==='trip2'?(vals.length>=2?1:0):Math.ceil(vals.length/2)):0; const sum=vals.reduce((a,b)=>a+b,0)+bonus;
+  const bonus=(P.role==='trader'&&!TUNE.noBonus)?(TUNE.traderMode==='chest'?vals.length:TUNE.traderMode==='trip'?(TUNE.tripBonus||1)+((TUNE.bigTrip&&vals.length>=3)?TUNE.bigTrip:0):TUNE.traderMode==='trip2'?(vals.length>=2?1:0):Math.ceil(vals.length/2)):0; const sum=vals.reduce((a,b)=>a+b,0)+bonus;
   P.gold+=sum; P.earned+=sum; P.chestsHome+=vals.length; if(!free_){ spend(); S.loaded=true; }
   log(P.name+' unloads '+vals.length+' chest'+(vals.length>1?'s':'')+' at home: '+vals.join(' + ')+(bonus?' + Trader '+bonus:'')+' = '+sum+' gold'+(free_?' (free, Deck Master)':'')+'. Banked '+P.gold+'.', pid);
   fx(s.c,s.r,'+'+sum+' gold','#ffd24a'); checkOver(); return true;
@@ -382,7 +382,8 @@ function doFire(pid, tid){
   if(shot==='hook') hookMove(P, tc, tr);
   checkOver(); return true;
 }
-function driftOf(c,r,pid){ const cd=S.curAt[K(c,r)]; if(cd==null) return [c,r]; const n=nb(c,r,cd); return free(n.c,n.r,pid)?[n.c,n.r]:[c,r]; }
+function ignoresCurrent(P){ return TUNE.navHold && P && P.role==='navigator'; }
+function driftOf(c,r,pid){ if(ignoresCurrent(S.players[pid])) return [c,r]; const cd=S.curAt[K(c,r)]; if(cd==null) return [c,r]; const n=nb(c,r,cd); return free(n.c,n.r,pid)?[n.c,n.r]:[c,r]; }
 function hookMove(P, tc, tr){
   const s=P.ship; const d0=hdist(s.c,s.r,tc,tr); let best=null;
   for(let d=0;d<6;d++){ const n=nb(s.c,s.r,d); if(!free(n.c,n.r,P.id)) continue; const dd=hdist(n.c,n.r,tc,tr); if(dd<d0 && (!best||dd<best.dd)) best={c:n.c,r:n.r,d,dd}; }
@@ -432,10 +433,10 @@ function cardPlayable(pid, idx, opt){
 function anyMixup(){ for(let a=0;a<NP;a++) for(let b=0;b<NP;b++) if(mixupOK(a,b)) return true; return false; }
 function typhoon(){
   const roll=d6(), d=roll-1; S.stats.typhoons++; log('🌀 Typhoon! Rolled '+roll+': every ship is blown '+DIRN[d]+'.');
-  const moving=S.players.filter(P=>!P.ship.sunk && P.role!=='navigator');
-  S.players.forEach(P=>{ if(!P.ship.sunk && P.role==='navigator') log(P.name+' (Navigator) holds steady.', P.id); });
+  const moving=S.players.filter(P=>!P.ship.sunk && !(P.role==='navigator' && TUNE.navTyphoon==='immune'));
+  S.players.forEach(P=>{ if(!P.ship.sunk && P.role==='navigator' && TUNE.navTyphoon==='immune') log(P.name+' (Navigator) holds steady.', P.id); });
   moving.forEach(P=>{ P._st=false; P._from=[P.ship.c,P.ship.r]; });
-  for(let step=0;step<2;step++) for(const P of moving){ if(P._st||P.ship.sunk) continue; const s=P.ship, n=nb(s.c,s.r,d);
+  for(let step=0;step<2;step++) for(const P of moving){ if(P._st||P.ship.sunk) continue; if(step>=1 && P.role==='navigator' && TUNE.navTyphoon==='half'){ P._st=true; continue; } const s=P.ship, n=nb(s.c,s.r,d);
     if(!inB(n.c,n.r)){ P._st=true; continue; }
     if(S.isleAt[K(n.c,n.r)]!=null){ P._st=true; s.hp=Math.max(0,s.hp-1); log(P.name+' is thrown onto an island: -1 HP ('+s.hp+').', P.id); fx(s.c,s.r,'-1','#ff6b6b'); if(s.hp<=0) sink(P,null); continue; }
     if(shipAt(n.c,n.r,P.id)){ P._st=true; continue; }
@@ -461,9 +462,9 @@ function distField(sources){
   return D;
 }
 function waterAround(isl){ const out=[]; isl.hexes.forEach(([c,r])=>{ for(let d=0;d<6;d++){ const n=nb(c,r,d); if(isWater(n.c,n.r)) out.push([n.c,n.r]); } }); return out; }
-const TUNE = {homeAt:null, noShop:false, noBonus:false, noImmune:false, shopLeft:16, maxUpg:2, traderMode:'trip', gunAny:true, gunKeen:8, seatMode:'gold4', personas:true, swHp:4, traderReef:false, traderCap:4, noTerrain:false, defEvents:null};
-try{ if(localStorage.getItem('ffa.legacyTest')==='1') Object.assign(TUNE,{noTerrain:true, seatMode:'none', swHp:5, defEvents:'every'}); }catch(e){} // test harness only: replay the v0.2 checks
-const SEAT_GOLD = {gold:[0,1,1,2], gold2:[0,1,2,3], gold3:[0,2,1,2], gold4:[0,2,1,3]}; // sim-only knobs
+const TUNE = {homeAt:null, noShop:false, noBonus:false, noImmune:false, shopLeft:16, maxUpg:2, traderMode:'trip', gunAny:true, gunKeen:8, seatMode:'gold4', personas:true, swHp:4, traderReef:false, traderCap:5, noTerrain:false, defEvents:null, navHold:false, tripBonus:1, twoShotA1:false, navLaden:0, navTyphoon:'immune', traderStart:0, bigTrip:0, seatExtra:[0,0,0,1], greedyHomeMax:3, navCap:0, twoShotHp:25, twoShotExtra:null};
+try{ if(localStorage.getItem('ffa.legacyTest')==='1') Object.assign(TUNE,{noTerrain:true, seatMode:'none', swHp:5, defEvents:'every', traderCap:4, greedyHomeMax:0, seatExtra:null}); }catch(e){} // test harness only: replay the v0.2 checks
+const SEAT_GOLD = {gold:[0,1,1,2], gold2:[0,1,2,3], gold3:[0,2,1,2], gold4:[0,2,1,3], gold5:[0,2,1,4], gold6:[0,2,2,4], gold7:[0,3,1,4], gold8:[1,2,2,4]}; // sim-only knobs
 function islandField(isl){ return distField(waterAround(isl)); } // islands never move; fields ignore ships
 function expDmg(P){ return 7 + 2*dmgBonus(P); }
 function strongerThan(E,P){ const e=E.ship, s=P.ship; return e.hp*expDmg(E) >= s.hp*expDmg(P)*0.8 || expDmg(E) >= s.hp; }
@@ -485,7 +486,7 @@ function aiGoal(P){
     for(const E of S.players){ if(E.id===P.id||E.ship.sunk) continue; const ed=F[K(E.ship.c,E.ship.r)]??99; if(ed+1<d && E.ship.cargo.length<E.ship.cap) sc+=1.5; }
     if(sc<bestSc){ bestSc=sc; bestI=isl; bestF=F; bestD=d; } }
   const carry=s.cargo.length; const lowHp=s.hp<=s.maxHp*0.4;
-  const PS=PERSONAS[P.persona]||PERSONAS.greedy; const homeAt = Math.max(1,(TUNE.homeAt || (P.role==='trader'?2:(P.role==='gunner'?2:3))) + (TUNE.personas?PS.homeAdd:0));
+  const PS=PERSONAS[P.persona]||PERSONAS.greedy; let homeAt = Math.max(1,(TUNE.homeAt || (P.role==='trader'?2:(P.role==='gunner'?2:3))) + (TUNE.personas?PS.homeAdd:0)); if(TUNE.greedyHomeMax && P.persona==='greedy') homeAt=Math.min(homeAt,TUNE.greedyHomeMax);
   if(carry>0 && (room===0 || carry>=homeAt || !bestF || bestD>dHome || lowHp || (S.supply.length===0&&chestsOnIslands()===0))) return {F:homeF, why:'home'};
   if(lowHp && P.role==='shipwright' && bestF) return {F:bestF, why:'chest'}; // repairs next to any island anyway
   // the Gunner hunts carriers when one is close
@@ -691,6 +692,7 @@ function helpHTML(){ return '<h1>How to play</h1>'+
  '<h2>Upgrades (spent gold leaves your score)</h2><ul>'+UPG_IDS.map(u=>'<li><b>'+UPGRADES[u].name+'</b> — '+UPGRADES[u].text+' — '+UPGRADES[u].cost+' gold'+(UPGRADES[u].max>1?', level 2 for '+(UPGRADES[u].cost+2):'')+'</li>').join('')+'</ul>'+
  '<h2>Sea hexes</h2><ul><li><b>Reefs</b> (brown rocks): sailing into one scrapes 1 HP.</li><li><b>Currents</b> (moving arrows): end a sail on one and it carries you 1 hex further. They loop clockwise round the middle.</li><li><b>Fog</b> (grey, centre): a ship in fog can only be shot from 1 hex away.</li></ul>'+
  '<h2>Rival Fishers</h2><ul>'+PERSONA_IDS.map(x=>'<li><b>'+PERSONAS[x].name+'</b>: '+PERSONAS[x].text+'</li>').join('')+'</ul>'+
+ '<h2>Fair start</h2><ul><li>Later seats start with a little banked gold (0, 2, 1 and 3). The last Fisher gets 1 extra action on the first round.</li></ul>'+
  '<h2>Treasure</h2><ul><li>'+STORY.chests.length+' chests to start; '+STORY.supply.length+' more wash up, '+STORY.washCount+' every '+STORY.washEvery+' rounds from round '+STORY.washFirst+' (glowing islands). The panel shows the supply.</li></ul>'+
  '<h2>Cards (hand of 3, one per round)</h2><ul><li><b>Shots</b> right before firing · <b>Crew</b> on your turn · <b>Events</b> at the end of someone else\'s turn (the game will ask you).</li><li>Loading Mixup moves 1 chest, never from a ship docked at its own home or from the Trader.</li></ul>'+
  '<h2>Sinking</h2><ul><li>Ships have '+baseHp()+' HP (Shipwright '+(baseHp()+TUNE.swHp)+')'+(maxShots()>1?' and fire twice a turn':'')+'. At 0 HP your ship sinks: the shooter grabs half your chests (rounded down) if it has room; the rest sink. After one full round you\'re back at home with full HP (no actions that turn). Upgrades stay.</li></ul>'+
@@ -714,7 +716,7 @@ function titleScreen(){
    '<div class="locked">🔒 Coming later: a haunted-islands story with Great-great-uncle Ebenezer Fisher (from the 2018 Dev Blog).</div>'+
    '<div class="opts"><label><input type="checkbox" id="o2"'+(localStorage.getItem('ffa.two')==='1'?' checked':'')+' style="width:auto"> Two shots a turn (ships 25 HP)</label>'+
    '<label>Ask about my Event cards: <select id="oev">'+['round','every','hold'].map(m=>'<option value="'+m+'"'+((localStorage.getItem('ffa.ev')||'round')===m?' selected':'')+'>'+EVMODE_TEXT[m]+'</option>').join('')+'</select></label></div>'+
-   '<div class="row"><button id="go">Set sail</button><button class="alt" id="hh">How to play</button><span class="vlink">v0.3 branch · <a href="../">play the shelved v0.2 →</a></span></div>');
+   '<div class="row"><button id="go">Set sail</button><button class="alt" id="hh">How to play</button><span class="vlink">v0.3.1 branch · <a href="../">play the shelved v0.2 →</a></span></div>');
   $('mm').appendChild(miniMap());
   $('mbox').querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>{ $('mbox').querySelectorAll('.role').forEach(x=>x.classList.remove('on')); el.classList.add('on'); role=el.dataset.r; const nm=$('nm'); if(isDefault(nm.value.trim())) nm.value=ROLES[role].name+' Fisher'; });
   $('go').onclick=()=>{ const n=($('nm').value||'').trim().slice(0,18)||(ROLES[role].name+' Fisher'); localStorage.setItem('ffa.name',n); localStorage.setItem('ffa.role',role); const two=$('o2').checked, ev=$('oev').value; localStorage.setItem('ffa.two',two?'1':'0'); localStorage.setItem('ffa.ev',ev); closeModal(); start({names:[n], role, twoShots:two, eventsMode:ev}); };
@@ -832,6 +834,7 @@ window.__ffa = {
   geo:()=>({...GEO, cw:cv.clientWidth, ch:cv.clientHeight, top:cv.getBoundingClientRect().top, bottomRowY:Math.max(...ALLHEX.filter(h=>h[1]===ROWS-1).map(h=>hp(h[0],h[1]).y))+GEO.R*Math.sqrt(3)/2}), resize,
   refresh, closeModal, typhoon, monkeys, doBuy, canBuy, mixupOK, washUp, aiGoal:(pid)=>{const g=aiGoal(S.players[pid]); return g&&g.why;}, danger:(pid,c,r)=>danger(S.players[pid],c,r),
   upgCost:(pid,u)=>upgCost(S.players[pid],u), maxShots, baseHp, PERSONAS, PERSONA_IDS, SEAT_GOLD, driftOf, awayCheck, processEvents,
+  homeAt:(pid)=>{ const P=S.players[pid]; const PS=PERSONAS[P.persona]||PERSONAS.greedy; let homeAt=Math.max(1,(TUNE.homeAt || (P.role==='trader'?2:(P.role==='gunner'?2:3))) + (TUNE.personas?PS.homeAdd:0)); if(TUNE.greedyHomeMax && P.persona==='greedy') homeAt=Math.min(homeAt,TUNE.greedyHomeMax); return homeAt; },
   TUNE, UPGRADES, setGold:(pid,g)=>{ S.players[pid].gold=g; refresh(); }
 };
 if(Q.get('auto')==='1'){ start({allAI:true}); UI.speed=2; after(); }
